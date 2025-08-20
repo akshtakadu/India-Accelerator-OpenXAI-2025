@@ -8,6 +8,13 @@ interface MoodResult {
   confidence: string
 }
 
+// Define tab configuration as a constant to avoid repetition
+const TAB_CONFIG = [
+  { id: 'caption', label: '📸 Caption', desc: 'Generate Captions', gradient: 'instagram-gradient' },
+  { id: 'mood', label: '😊 Mood', desc: 'Check Sentiment', gradient: 'twitter-gradient' },
+  { id: 'hashtags', label: '#️⃣ Hashtags', desc: 'Suggest Tags', gradient: 'social-gradient' }
+]
+
 export default function SocialNetwork() {
   const [activeTab, setActiveTab] = useState('caption')
   const [loading, setLoading] = useState(false)
@@ -26,67 +33,66 @@ export default function SocialNetwork() {
   const [hashtags, setHashtags] = useState<string[]>([])
   const [hashtagsCopied, setHashtagsCopied] = useState(false)
 
+  // Generic API call function to reduce code duplication
+  const callApi = async (endpoint: string, body: object) => {
+    setLoading(true)
+    try {
+      const response = await fetch(`/api/${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+      
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error(`Error calling ${endpoint}:`, error)
+      throw error
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const generateCaption = async () => {
     if (!imageDescription.trim()) return
     
-    setLoading(true)
     try {
-      const response = await fetch('/api/caption-generator', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageDescription })
-      })
-      
-      const data = await response.json()
+      const data = await callApi('caption-generator', { imageDescription })
       if (data.caption) {
         setGeneratedCaption(data.caption)
       }
     } catch (error) {
-      console.error('Error generating caption:', error)
+      // Error is already logged in callApi
     }
-    setLoading(false)
   }
 
   const checkMood = async () => {
     if (!textToAnalyze.trim()) return
     
-    setLoading(true)
     try {
-      const response = await fetch('/api/mood-checker', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: textToAnalyze })
-      })
-      
-      const data = await response.json()
+      const data = await callApi('mood-checker', { text: textToAnalyze })
       if (data.mood) {
         setMoodResult(data)
       }
     } catch (error) {
-      console.error('Error checking mood:', error)
+      // Error is already logged in callApi
     }
-    setLoading(false)
   }
 
   const suggestHashtags = async () => {
     if (!keywords.trim()) return
     
-    setLoading(true)
     try {
-      const response = await fetch('/api/hashtag-suggestor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ keywords })
-      })
-      
-      const data = await response.json()
+      const data = await callApi('hashtag-suggestor', { keywords })
       if (data.hashtags) {
         setHashtags(data.hashtags)
       }
     } catch (error) {
-      console.error('Error suggesting hashtags:', error)
+      // Error is already logged in callApi
     }
-    setLoading(false)
   }
 
   const copyToClipboard = async (text: string, type: 'caption' | 'hashtags') => {
@@ -104,6 +110,35 @@ export default function SocialNetwork() {
     }
   }
 
+  // Helper function to check if form is valid for submission
+  const isFormValid = () => {
+    switch (activeTab) {
+      case 'caption': return imageDescription.trim().length > 0
+      case 'mood': return textToAnalyze.trim().length > 0
+      case 'hashtags': return keywords.trim().length > 0
+      default: return false
+    }
+  }
+
+  // Get the appropriate button text based on active tab
+  const getButtonText = () => {
+    if (loading) {
+      switch (activeTab) {
+        case 'caption': return 'Generating Caption...'
+        case 'mood': return 'Analyzing Mood...'
+        case 'hashtags': return 'Finding Hashtags...'
+        default: return 'Loading...'
+      }
+    } else {
+      switch (activeTab) {
+        case 'caption': return 'Generate Caption ✨'
+        case 'mood': return 'Check Mood 🔍'
+        case 'hashtags': return 'Suggest Hashtags 🏷️'
+        default: return 'Submit'
+      }
+    }
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-pink-400 via-purple-500 to-indigo-600">
       <div className="container mx-auto px-4 py-8">
@@ -116,11 +151,7 @@ export default function SocialNetwork() {
         {/* Tabs */}
         <div className="flex justify-center mb-8">
           <div className="bg-white/20 backdrop-blur-sm rounded-lg p-2 flex space-x-2">
-            {[
-              { id: 'caption', label: '📸 Caption', desc: 'Generate Captions', gradient: 'instagram-gradient' },
-              { id: 'mood', label: '😊 Mood', desc: 'Check Sentiment', gradient: 'twitter-gradient' },
-              { id: 'hashtags', label: '#️⃣ Hashtags', desc: 'Suggest Tags', gradient: 'social-gradient' }
-            ].map(tab => (
+            {TAB_CONFIG.map(tab => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
@@ -156,10 +187,10 @@ export default function SocialNetwork() {
                   
                   <button
                     onClick={generateCaption}
-                    disabled={loading || !imageDescription.trim()}
+                    disabled={loading || !isFormValid()}
                     className="w-full px-6 py-3 instagram-gradient text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all"
                   >
-                    {loading ? 'Generating Caption...' : 'Generate Caption ✨'}
+                    {getButtonText()}
                   </button>
 
                   {generatedCaption && (
@@ -198,10 +229,10 @@ export default function SocialNetwork() {
                   
                   <button
                     onClick={checkMood}
-                    disabled={loading || !textToAnalyze.trim()}
+                    disabled={loading || !isFormValid()}
                     className="w-full px-6 py-3 twitter-gradient text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all"
                   >
-                    {loading ? 'Analyzing Mood...' : 'Check Mood 🔍'}
+                    {getButtonText()}
                   </button>
 
                   {moodResult && (
@@ -237,10 +268,10 @@ export default function SocialNetwork() {
                   
                   <button
                     onClick={suggestHashtags}
-                    disabled={loading || !keywords.trim()}
+                    disabled={loading || !isFormValid()}
                     className="w-full px-6 py-3 social-gradient text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all"
                   >
-                    {loading ? 'Finding Hashtags...' : 'Suggest Hashtags 🏷️'}
+                    {getButtonText()}
                   </button>
 
                   {hashtags.length > 0 && (
@@ -278,4 +309,4 @@ export default function SocialNetwork() {
       </div>
     </div>
   )
-} 
+}
